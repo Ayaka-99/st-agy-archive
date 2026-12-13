@@ -68,7 +68,19 @@
 - Python 3.10+（纯标准库，**不需要 `pip install` 任何依赖**）
 - 同机已安装并登录的 Antigravity CLI（`agy`）
 
-### 三步上手
+### 方式一（推荐）：直接叫你的 AGY / Agent 一键代装
+
+既然你已经在用 `agy`（或其他终端 Agent），根本不用自己敲命令——把下面这段话直接发给你的 Agent，让它帮你自动识别路径、安装并挂后台：
+
+```text
+帮我安装并配置 https://github.com/Ayaka-99/st-agy-archive ：
+1. 自动确认我这台机器上 SillyTavern 的根目录路径，以及 data/ 下的用户目录名（如果开了多账号登录，注意传入 --user-dir）。
+2. 克隆仓库并运行 ./install.sh --st-root <酒馆路径>。
+3. 检查 agy 可用模型，用 pm2（或 tmux/systemd）把 st_memory_watcher.py 常驻跑起来（默认 --every 5 --keep-tail 1；如果我的酒馆直接暴露公网且没套 VPN/Basic Auth，顺便加上 --no-dashboard-summaries）。
+4. 装完后帮我确认服务在线，并告诉我刷新酒馆后的检查步骤。
+```
+
+### 方式二：手动三步安装
 
 1. **克隆仓库并运行一键安装脚本**（把路径换成你自己的酒馆目录）：
    ```bash

@@ -60,7 +60,21 @@
 > **⚠️ 请勿直接把本仓库链接粘贴到 SillyTavern 的「安装扩展」输入框！**  
 > 本项目包含前端扩展（位于 `extension/` 子目录）与后台 Python 工具，请在 VPS / 本机终端使用下方脚本一键安装。
 
-### 1. 克隆并运行安装脚本
+### 方式一（推荐）：直接交给你的 AGY / Agent 一键代装
+
+把下面这段提示词直接发给同机的 `agy`（或其他终端 Agent）即可全自动完成部署：
+
+```text
+帮我安装并配置 https://github.com/Ayaka-99/st-agy-archive ：
+1. 自动确认我这台机器上 SillyTavern 的根目录路径，以及 data/ 下的用户目录名（若为多账号，注意传入 --user-dir）。
+2. 克隆仓库并运行 ./install.sh --st-root <酒馆路径>。
+3. 检查 agy 可用模型，用 pm2（或 tmux/systemd）把 st_memory_watcher.py 常驻跑起来（默认 --every 5 --keep-tail 1；若酒馆直接暴露公网且未套 VPN/Basic Auth，加上 --no-dashboard-summaries）。
+4. 装完后确认服务在线，并告诉我刷新酒馆后的检查步骤。
+```
+
+### 方式二：手动安装
+
+#### 1. 克隆并运行安装脚本
 
 ```bash
 git clone https://github.com/Ayaka-99/st-agy-archive.git
