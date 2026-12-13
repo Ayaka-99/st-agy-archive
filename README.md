@@ -21,12 +21,12 @@
 
 ## 环境前提（请先确认）
 
-本方案面向**本机/VPS 自部署 SillyTavern + 本地安装 Antigravity CLI (`agy`)** 的玩家（环境相对小众）：
+本方案最初是针对**「把 SillyTavern 和 Antigravity CLI (`agy`) 一起部署在 Linux VPS 上、手机远程连过去玩」**这种偏小众的云端自托管环境写的；当然如果你是在本机 Linux / macOS / Windows WSL2 上跑酒馆，同样适用：
 
-1. **SillyTavern**：本地磁盘可访问的部署环境（Linux / macOS，Windows 建议 WSL2）。
+1. **SillyTavern**：VPS 或本机磁盘可直接访问的部署环境（Linux / macOS，Windows 建议 WSL2）。
 2. **Python 3.10+**（纯标准库，无需额外 `pip install`）。
-3. **Antigravity CLI (`agy`)**：已在终端完成登录，可在命令行运行 `agy -p ...`。
-   > **使用 Claude Code / Codex / Gemini CLI 的玩家**：核心世界书读写逻辑（`st_memory_tool.py`）与前端 UI（`extension/`）完全独立于具体 CLI。本项目采用 MIT 协议，只需把 `skill/scripts/st_memory_watcher.py` 中 `trigger_agy_summary()` 里的 10 行命令替换成你自己的 CLI 即可快速适配。
+3. **Antigravity CLI (`agy`)**：与酒馆在同一台 VPS / 主机上完成登录，可在命令行运行 `agy -p ...`。
+   > **使用其他 CLI 的玩家**：核心世界书读写逻辑（`st_memory_tool.py`）与前端 UI（`extension/`）完全独立于具体 CLI。本项目采用 MIT 协议，把 `skill/scripts/st_memory_watcher.py` 中 `trigger_agy_summary()` 里的 10 行命令替换成你自己的 CLI 即可快速适配。
 
 ---
 

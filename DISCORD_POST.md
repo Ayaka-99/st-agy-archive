@@ -4,9 +4,9 @@
 
 平时玩酒馆时用过数据库类的自动总结扩展，功能很强，但因为每次总结要连续发起多次 API 请求，在我这边动不动就撞上 RPM 限流，聊到兴头上经常被卡住。
 
-后来想着既然我酒馆本身就部署在本地，干脆基于现有的数据库世界书规范（`TavernDB-ACU-*`）和 RUBY 的边界接口，自己写了一套**完全不走酒馆 API、0 RPM 消耗**的本地增量总结方案：平时用纯 Python 后台监听聊天记录（待机 0 Token），聊满设定楼层后直接调用本地的 Antigravity CLI (`agy`) 跑独立总结并写回世界书，再配一个轻量的酒馆前端扩展，用来自动清缓存重载世界书和随时在手机上查看剧情档案。
+后来想着既然我酒馆本身就部署在 VPS 上，干脆基于现有的数据库世界书规范（`TavernDB-ACU-*`）和 RUBY 的边界接口，自己写了一套**完全不走酒馆 API、0 RPM 消耗**的后台增量总结方案：平时用纯 Python 在 VPS 上常驻监听聊天记录（待机 0 Token），聊满设定楼层后直接调用同机上的 Antigravity CLI (`agy`) 跑独立总结并写回世界书，再配一个轻量的酒馆前端扩展，自动清缓存重载世界书，并且专门针对手机远程游玩做了悬浮球与底部抽屉面板。
 
-**先说个大实话**：我这套「本地自部署 SillyTavern + Antigravity CLI (`agy`)」的环境确实比较小众，不是每个人都装了 `agy`。但核心的世界书读写脚本和前端 UI 都是独立模块，代码采用 MIT 协议完整开源——如果你平时用的是 Claude Code、Codex 或 Gemini CLI，自己把 watcher 里调用 CLI 的那十来行命令换掉就能直接接上，也欢迎拿去自由二改。
+**先说个环境前提**：我这套是「**把酒馆和 `agy` 一起部署在 Linux VPS 上、平时用手机远程连上去玩**」的玩法，跟大家常见的电脑本地或手机 Termux 环境相比确实比较小众；不过只要你的酒馆和 `agy` 在同一台能访问本地文件的机器上（VPS、Linux/macOS 本机或 Windows WSL2）都能照常用。核心世界书读写脚本和前端 UI 也按 MIT 协议完整开源，用其他 CLI 的佬友把 watcher 里调用命令的那十来行换掉就能接上。
 
 ---
 
@@ -43,9 +43,9 @@
 
 ## 运行环境要求
 
-- 本地磁盘可访问的自部署 SillyTavern（Linux / macOS，Windows 建议在 WSL2 下使用）
+- 部署在 Linux VPS（推荐搭配 `pm2` 常驻）或本机 Linux / macOS / Windows WSL2 的 SillyTavern（脚本需能直接读写酒馆 `data/` 目录）
 - Python 3.10+（仅用标准库，无需 `pip install` 第三方依赖）
-- 本地已安装并登录 Antigravity CLI（`agy`）；若使用其他 CLI，请按 MIT 协议自行修改 `skill/scripts/st_memory_watcher.py` 中的 `trigger_agy_summary()` 调用命令
+- 与酒馆同机安装并已登录的 Antigravity CLI（`agy`）；若使用其他 CLI，请按 MIT 协议自行修改 `skill/scripts/st_memory_watcher.py` 中的 `trigger_agy_summary()` 调用命令
 
 ---
 
