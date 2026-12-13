@@ -256,6 +256,7 @@ def publish_dashboard_state(
     poll_seconds: float,
     settle_seconds: float,
     active_job: dict[str, Any] | None = None,
+    include_summaries: bool = True,
 ) -> dict[str, Any]:
     """Build and atomically write dashboard-state.json for the Obsidian Archive UI."""
     chats_dir = paths["chats_dir"]
@@ -294,9 +295,10 @@ def publish_dashboard_state(
                     "lastResultAt": rec.get("last_result_at"),
                 }
             )
-            snap = _extract_compact_summary_snapshot(paths, chat_path, status)
-            if snap is not None:
-                summaries_out[status["chat_stem"]] = snap
+            if include_summaries:
+                snap = _extract_compact_summary_snapshot(paths, chat_path, status)
+                if snap is not None:
+                    summaries_out[status["chat_stem"]] = snap
 
     payload = {
         "version": 2,
@@ -310,6 +312,7 @@ def publish_dashboard_state(
             "model": model or "<default>",
             "pollSeconds": poll_seconds,
             "settleSeconds": settle_seconds,
+            "summariesRedacted": not include_summaries,
             "activeJob": active_job,
         },
         "chats": chats_out,
@@ -400,22 +403,28 @@ def evaluate_chat_trigger(
     }
 
 
-def build_headless_prompt(chat_path: str, to_floor: int, st_root: Path) -> str:
+def build_headless_prompt(
+    chat_path: str,
+    to_floor: int,
+    st_root: Path,
+    user_dir: str = smt.DEFAULT_USER_DIR,
+) -> str:
     tool = SCRIPTS_DIR / "st_memory_tool.py"
+    user_flag = f"--user-dir {json.dumps(user_dir, ensure_ascii=False)}"
     return (
         f"You are an automated background SillyTavern plot memory summarizer worker. "
         f"Execute the summarization directly (do NOT spawn a nested subagent) for chat:\n"
         f"  chat_path: {chat_path}\n"
         f"  target end floor (inclusive, 0-based): {to_floor}\n\n"
         f"Steps:\n"
-        f"1. Run: python3 {tool} --st-root {st_root} inspect-chat --chat {json.dumps(chat_path, ensure_ascii=False)} --to-floor {to_floor} --max-chars 85000\n"
+        f"1. Run: python3 {tool} --st-root {st_root} {user_flag} inspect-chat --chat {json.dumps(chat_path, ensure_ascii=False)} --to-floor {to_floor} --max-chars 85000\n"
         f"2. If returned_range is null, stop immediately and reply UP_TO_DATE.\n"
         f"3. Follow shujuku_preset.char_card_rules, shujuku_preset.sheets_schema (exact sheet & column names), and script.output_language_instruction "
         f"(if zh-Hans, write 100% pure Simplified Chinese with ZERO Traditional Chinese characters).\n"
-        f"4. Record ONLY facts actually present in the inspected floors. Continue sequential AMxxxx codes from next_episode_code.\n"
+        f"4. Record ONLY facts actually present in the inspected floors. Continue sequential episode codes from next_episode_code (e.g., E001 or your preset's existing prefix).\n"
         f"5. Write the JSON payload (with covered_to_floor = {to_floor}) to /tmp/st_auto_payload_{os.getpid()}.json.\n"
-        f"6. Run: python3 {tool} --st-root {st_root} apply-summary --chat {json.dumps(chat_path, ensure_ascii=False)} --payload /tmp/st_auto_payload_{os.getpid()}.json\n"
-        f"7. Run: python3 {tool} --st-root {st_root} verify-book --chat {json.dumps(chat_path, ensure_ascii=False)}\n"
+        f"6. Run: python3 {tool} --st-root {st_root} {user_flag} apply-summary --chat {json.dumps(chat_path, ensure_ascii=False)} --payload /tmp/st_auto_payload_{os.getpid()}.json\n"
+        f"7. Run: python3 {tool} --st-root {st_root} {user_flag} verify-book --chat {json.dumps(chat_path, ensure_ascii=False)}\n"
         f"8. Delete /tmp/st_auto_payload_{os.getpid()}.json and return a 3-line summary."
     )
 
@@ -424,12 +433,13 @@ def trigger_agy_summary(
     *,
     agy_bin: Path,
     st_root: Path,
+    user_dir: str = smt.DEFAULT_USER_DIR,
     chat_path: str,
     to_floor: int,
     model: str | None,
     timeout_sec: int,
 ) -> tuple[bool, str]:
-    prompt = build_headless_prompt(chat_path, to_floor, st_root)
+    prompt = build_headless_prompt(chat_path, to_floor, st_root, user_dir=user_dir)
     cmd = [
         str(agy_bin),
         "-p",
@@ -482,6 +492,8 @@ def _execute_summary_job(
     timeout_sec: int,
     poll_seconds: float,
     settle_seconds: float,
+    user_dir: str = smt.DEFAULT_USER_DIR,
+    include_summaries: bool = True,
 ) -> bool:
     records = state.setdefault("chats", {})
     key = str(chat_path)
@@ -529,11 +541,13 @@ def _execute_summary_job(
         poll_seconds=poll_seconds,
         settle_seconds=settle_seconds,
         active_job=active_job,
+        include_summaries=include_summaries,
     )
 
     ok, detail = trigger_agy_summary(
         agy_bin=agy_bin,
         st_root=paths["st_root"],
+        user_dir=user_dir,
         chat_path=key,
         to_floor=to_floor,
         model=model,
@@ -596,6 +610,7 @@ def _execute_summary_job(
         poll_seconds=poll_seconds,
         settle_seconds=settle_seconds,
         active_job=None,
+        include_summaries=include_summaries,
     )
     if ok:
         logging.info("Summary [%s] succeeded for %s (up to floor %d in %.1fs)", trigger_source, status["char_folder"], verified_covered, duration_sec)
@@ -616,6 +631,8 @@ def handle_ui_command(
     poll_seconds: float,
     settle_seconds: float,
     dry_run: bool,
+    user_dir: str = smt.DEFAULT_USER_DIR,
+    include_summaries: bool = True,
 ) -> bool:
     cmd = ui_control.get("command")
     if not isinstance(cmd, dict):
@@ -685,6 +702,8 @@ def handle_ui_command(
         timeout_sec=timeout_sec,
         poll_seconds=poll_seconds,
         settle_seconds=settle_seconds,
+        user_dir=user_dir,
+        include_summaries=include_summaries,
     )
     return True
 
@@ -704,6 +723,8 @@ def poll_once(
     only_chat: str | None = None,
     paused: bool = False,
     poll_seconds: float = 15.0,
+    user_dir: str = smt.DEFAULT_USER_DIR,
+    include_summaries: bool = True,
 ) -> list[dict[str, Any]]:
     chats_dir = paths["chats_dir"]
     if not chats_dir.is_dir():
@@ -790,6 +811,8 @@ def poll_once(
             timeout_sec=timeout_sec,
             poll_seconds=poll_seconds,
             settle_seconds=settle_seconds,
+            user_dir=user_dir,
+            include_summaries=include_summaries,
         )
 
     if is_initial_boot:
@@ -811,6 +834,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--state-file", default=str(DEFAULT_STATE_FILE))
     p.add_argument("--chat", default=None, help="Optional filter to watch only matching character/chat")
     p.add_argument("--include-existing", action="store_true", help="Also trigger on existing chats without waiting for new messages")
+    p.add_argument(
+        "--no-dashboard-summaries",
+        action="store_true",
+        help="Privacy mode for public-facing VPS: omit plot summary text from static dashboard-state.json (keep floor progress only)",
+    )
     p.add_argument("--once", action="store_true", help="Run a single poll cycle and exit")
     p.add_argument("--dry-run", action="store_true", help="Log triggers without invoking agy")
     return p
@@ -835,21 +863,37 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _handle_signal)
 
     paths = smt.get_paths(Path(args.st_root), args.user_dir)
+    if not paths["chats_dir"].is_dir():
+        logging.error(
+            "Chats directory not found: %s (check --st-root and --user-dir; multi-user ST uses data/<handle>/)",
+            paths["chats_dir"],
+        )
+        return 1
+
     state_path = Path(args.state_file)
     state = load_watcher_state(state_path)
     agy_bin = Path(args.agy_bin)
+    if not args.dry_run and not agy_bin.is_file():
+        logging.error(
+            "Antigravity CLI binary not found at: %s (install agy or pass --agy-bin /path/to/agy)",
+            agy_bin,
+        )
+        return 1
 
+    include_summaries = not args.no_dashboard_summaries
     ui_control = read_ui_control_from_settings(paths["settings_file"])
     effective_cfg = resolve_effective_config(cli_every=args.every, cli_keep_tail=args.keep_tail, ui_control=ui_control)
 
     logging.info(
-        "st-memory-watcher started: every=%d keep_tail=%d paused=%s poll=%.1fs settle=%.1fs model=%s st_root=%s",
+        "st-memory-watcher started: user=%s every=%d keep_tail=%d paused=%s poll=%.1fs settle=%.1fs model=%s summaries=%s st_root=%s",
+        args.user_dir,
         effective_cfg["every"],
         effective_cfg["keep_tail"],
         effective_cfg["paused"],
         args.poll_seconds,
         args.settle_seconds,
         args.model or "<default>",
+        "visible" if include_summaries else "redacted",
         args.st_root,
     )
 
@@ -883,6 +927,8 @@ def main(argv: list[str] | None = None) -> int:
                 poll_seconds=args.poll_seconds,
                 settle_seconds=args.settle_seconds,
                 dry_run=args.dry_run,
+                user_dir=args.user_dir,
+                include_summaries=include_summaries,
             )
 
         need_chat_poll = (now_ts - last_chat_poll_ts) >= args.poll_seconds or last_chat_poll_ts == 0.0
@@ -902,6 +948,8 @@ def main(argv: list[str] | None = None) -> int:
                 only_chat=args.chat,
                 paused=effective_cfg["paused"],
                 poll_seconds=args.poll_seconds,
+                user_dir=args.user_dir,
+                include_summaries=include_summaries,
             )
 
         if need_chat_poll or settings_changed or cmd_ran:
@@ -913,6 +961,7 @@ def main(argv: list[str] | None = None) -> int:
                 poll_seconds=args.poll_seconds,
                 settle_seconds=args.settle_seconds,
                 active_job=None,
+                include_summaries=include_summaries,
             )
             save_watcher_state(state_path, state)
 

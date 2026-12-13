@@ -27,7 +27,7 @@ import {
     refreshDashboardState,
 } from './ui.js';
 
-const SYNC_STATE_URL = '/scripts/extensions/third-party/agy-memory-sync/sync-state.json';
+const SYNC_STATE_URL = new URL('./sync-state.json', import.meta.url).href;
 const JOB_POLL_INTERVAL_MS = 8000;
 
 const appliedVersions = new Map();

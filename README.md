@@ -1,75 +1,66 @@
-# st-agy-archive · SillyTavern × Antigravity CLI 零 RPM 剧情总结工具（黑曜石档案馆）
+# st-agy-archive（黑曜石档案馆）
 
-> **开源协议**：MIT License（完整无混淆源码公开，欢迎自由审计与二改适配其他 CLI）  
-> **安全与网络隐私声明**：前端扩展 **0 外部网络请求**，不收集任何聊天数据或遥测信息；后端仅在本地读写你自己的 SillyTavern 目录，并调用你本机已配置的 `agy`（Antigravity CLI）。
+> 基于本机 / VPS **Antigravity CLI (`agy`)** 的 SillyTavern 后台剧情增量总结与世界书同步方案。  
+> **完全不走酒馆 API（0 RPM 消耗）**｜待机 0 Token｜兼容 `TavernDB-ACU-*` 与 `RUBY` 边界规范｜适配手机端远程游玩与子路径反代｜**MIT 开源**。
 
-## 做这个工具的初衷
+---
 
-在 SillyTavern 里使用传统剧情数据库扩展时，每次自动总结往往需要连续发出多次 API 请求，非常容易撞上中转/官方接口的 RPM 限制，打断正常游玩体验。
+## 做这个项目的初衷
 
-为了解决这个问题，我基于社区已有的 `TavernDB-ACU-*` 世界书条目格式与 `RUBY Analyzer` 边界协议，从零写了一套**完全不走酒馆 API、0 RPM 消耗**的本地增量总结方案：
+很多玩家用过酒馆里的数据库自动总结扩展，功能很强，但在总结阶段往往要连续发起多次模型 API 请求，很容易撞上 API 的 RPM 限流。
 
-- **0 Token 本地监听**：纯 Python 轮询本机 `chats/*/*.jsonl` 文件变化，空闲待机不消耗任何模型额度。
-- **独立 Agent 增量总结**：每新增满设定楼层（默认「满 5 留 1」，留出最新 1 楼方便刷回复）自动唤醒本地 Antigravity CLI 总结增量剧情，直接写入世界书并在写入前自动备份。
-- **无痛缓存同步 + 黑曜石档案馆 UI**：自带轻量级 SillyTavern 前端扩展，支持发送前自动清缓存重载世界书、原生 `toastr` 进度提醒、移动端友好的可拖拽环形进度悬浮球与底部抽屉面板（查看本局角色/编年史、手动一键补完、在线暂停或调整每 N 留 K 门槛）。
-- **开箱即用 + 格式兼容**：
-  - 未安装任何其他数据库扩展时，自动启用本仓库原创的 MIT 4 表精简模板（`当前局势与核心设定` / `人物档案` / `关键物品与约定` / `剧情编年史`）。
-  - 如果你本机已经有自己配置的模板或兼容 `TavernDB-ACU-*` 的既有聊天世界书，会自动识别并沿用你的表结构，不会破坏既有非 ACU 条目（如 RUBY 剧情分析条目）。
-  - 自动检测聊天语言（简中 / 繁中 / 英文），机械拦截简中聊天混入繁体字的问题。
+本项目把「剧情总结」从酒馆浏览器里彻底剥离出来：
+
+1. **0 Token 纯 Python 监听守护进程**（`st_memory_watcher.py`）：在部署酒馆的 VPS / 本机后台静默轮询 `chats/*/*.jsonl`，待机不消耗任何模型额度。
+2. **独立 CLI 总结写入**（`st_memory_tool.py` + `agy`）：聊满设定楼层（默认每 5 楼、尾部留 1 楼防 reroll）且静置 30 秒后，调用同机的 `agy` 生成结构化世界书并原子写回磁盘（写入前自动备份至 `worlds/.agy-backups/`）。
+3. **轻量酒馆前端扩展（黑曜石档案馆 UI）**（`extension/`）：发送下一条消息前自动清理 `worldInfoCache` 并热重载最新世界书，同时提供可贴边拖拽的悬浮进度球与手机端底部抽屉面板。
 
 ---
 
 ## 环境前提（请先确认）
 
-本方案最初是针对**「把 SillyTavern 和 Antigravity CLI (`agy`) 一起部署在 Linux VPS 上、手机远程连过去玩」**这种偏小众的云端自托管环境写的；当然如果你是在本机 Linux / macOS / Windows WSL2 上跑酒馆，同样适用：
+本方案最初面向**「把 SillyTavern 和 Antigravity CLI (`agy`) 一起部署在 Linux VPS 上、平时用手机远程连上去玩」**的玩家；如果你的酒馆部署在本机 Linux / macOS / Windows WSL2 上，同样完全适用：
 
-1. **SillyTavern**：VPS 或本机磁盘可直接访问的部署环境（Linux / macOS，Windows 建议 WSL2）。
-2. **Python 3.10+**（纯标准库，无需额外 `pip install`）。
-3. **Antigravity CLI (`agy`)**：与酒馆在同一台 VPS / 主机上完成登录，可在命令行运行 `agy -p ...`。
-   > **使用其他 CLI 的玩家**：核心世界书读写逻辑（`st_memory_tool.py`）与前端 UI（`extension/`）完全独立于具体 CLI。本项目采用 MIT 协议，把 `skill/scripts/st_memory_watcher.py` 中 `trigger_agy_summary()` 里的 10 行命令替换成你自己的 CLI 即可快速适配。
-
----
-
-## 安全核查与第三方域名披露
-
-按社区规范明确披露全部网络与文件行为：
-
-| 模块 | 网络行为 | 本地文件访问范围 |
-| :--- | :--- | :--- |
-| 前端扩展 (`extension/`) | **无任何第三方外部请求域名**。仅请求本机同源相对路径 `sync-state.json`、`dashboard-state.json`，以及调用酒馆原生 `saveSettingsDebounced()`。 | 无直接磁盘访问，通过酒馆原生设置接口写入 `extension_settings.agy_memory_sync` 控制指令。 |
-| 后端脚本 (`skill/scripts/`) | 不连接任何自定义服务器、无遥测/埋点。仅在你设定的触发条件满足时调用本机 `agy` CLI。 | 读写指定 `--st-root` 下的 `data/<user>/chats/`、`worlds/`（含 `.agy-backups/` 备份）、`settings.json`，以及写入扩展目录下的 `sync-state.json` / `dashboard-state.json`。 |
+1. **SillyTavern（原生部署优先）**：脚本需要直接读写酒馆的 `data/` 与 `public/scripts/extensions/third-party/` 目录。
+   - 若使用 **Docker** 部署酒馆，需把上述两个目录挂载到宿主机，并在宿主机指向映射后的根目录运行。
+   - 若开启了多账号登录（`enableUserAccounts: true`），启动监听时请务必加上 `--user-dir <你的账号名>`（默认 `default-user`）。
+2. **Python 3.10+**（仅使用标准库，无需 `pip install` 任何第三方包）。
+3. **Antigravity CLI (`agy`)**：与酒馆在同一台 VPS / 主机上完成登录，可在终端直接执行 `agy -p ...`。
+   > **使用其他 CLI（如 Claude Code / Codex / Gemini CLI）的玩家**：核心世界书读写逻辑（`st_memory_tool.py`）与前端扩展（`extension/`）均不绑定特定 CLI。本项目采用 MIT 协议，只需替换 `skill/scripts/st_memory_watcher.py` 中 `trigger_agy_summary()` 的命令即可适配。
 
 ---
 
-## 目录结构
+## 网络安全、隐私与公网 VPS 说明
 
-```text
-st-agy-archive/
-├── LICENSE                             # MIT 开源协议
-├── README.md                           # 本说明文档
-├── DISCORD_POST.md                     # 社区发帖模板
-├── install.sh                          # 一键安装脚本
-├── extension/                          # SillyTavern 第三方扩展（完整源码，无混淆）
-│   ├── manifest.json
-│   ├── index.js                        # 世界书缓存同步 + RUBY 边界写入 + toastr 提醒
-│   ├── ui.js                           # 黑曜石档案馆悬浮球 + 底部抽屉面板
-│   ├── style.css                       # 暗黑黑曜石与流沙金样式（含移动端适配）
-│   ├── sync-state.json                 # 空初始状态
-│   └── dashboard-state.json            # 空初始状态
-└── skill/                              # Antigravity Skill 与本地 Python 工具链
-    ├── SKILL.md
-    └── scripts/
-        ├── st_memory_tool.py           # 聊天检查、增量写入、原子备份、简繁校验、RUBY 兼容
-        ├── st_memory_watcher.py        # 0 Token 后台轮询与面板状态发布器
-        ├── test_st_memory_tool.py      # 独立单元测试
-        └── test_st_memory_watcher.py   # 后台监控与遥控通道单元测试
-```
+- **前端零外部请求**：`extension/` 内所有代码**不向任何第三方外部域名发请求**，仅通过相对路径（兼容 Nginx/Caddy 子路径反代）读取同源的 `sync-state.json`、`dashboard-state.json`，并调用酒馆原生设置保存接口写入开关配置。
+- **零遥测 / 零数据收集**：无埋点、无统计上报、无自建后端。
+- **⚠️ 公网裸奔 VPS 隐私提醒**：
+  SillyTavern 默认将 `public/` 目录作为静态资源提供。如果你的 VPS 酒馆直接暴露在公网、且**仅靠酒馆自带登录页保护（未套 Tailscale / VPN / Nginx Basic Auth / Cloudflare Access）**，强烈建议：
+  1. 为你的 VPS 酒馆加上 VPN / Tailscale / Nginx Basic Auth / Cloudflare Access；**或者**
+  2. 启动后台监听时加上 **`--no-dashboard-summaries`** 参数——开启后摘要正文不会写入静态 `dashboard-state.json`（仅保留楼层进度数字），完整剧情请直接在酒馆世界书中查看。
+
+---
+
+## 核心特性
+
+- **0 酒馆 API / 0 RPM 消耗，待机 0 Token**：监听阶段不调用任何大模型。
+- **开箱即用 + 无缝兼容既有数据库与 RUBY**：
+  - 未安装其他数据库扩展时，自动启用本项目 100% 原创的 **4 表精简档案模板**（`当前局势与核心设定`、`人物档案`、`关键物品与约定`、`剧情编年史`）。
+  - 若你的酒馆中已有自己保存的数据库模板、`TavernDB-ACU-*` 世界书条目或同时使用 **RUBY Analyzer**，会自动沿用你的表结构、同步写入 `TavernDB_ACU_AgySync` 边界标记，且**原封不动保留非 ACU 条目**。
+- **简繁语种机械锁定**：自动识别聊天语种，简体中文聊天在写入前强制校验并拦截繁体混入。
+- **手机端黑曜石档案馆 UI + 子路径反代兼容**：
+  - `GENERATION_STARTED` 发送前自动清缓存并重载世界书，无需刷新网页。
+  - 原生 `toastr` 轻提示播报后台任务开始 / 完成 / 失败。
+  - 悬浮球支持贴边拖拽；底部抽屉含「本局档案」「全部聊天」「控制与记录」三页，支持一键手动总结、在线暂停/恢复监听、实时调整「每 N 留 K」阈值。
 
 ---
 
 ## 快速安装
 
-### 1. 一键安装扩展与 Skill
+> **⚠️ 请勿直接把本仓库链接粘贴到 SillyTavern 的「安装扩展」输入框！**  
+> 本项目包含前端扩展（位于 `extension/` 子目录）与后台 Python 工具，请在 VPS / 本机终端使用下方脚本一键安装。
+
+### 1. 克隆并运行安装脚本
 
 ```bash
 git clone https://github.com/Ayaka-99/st-agy-archive.git
@@ -78,35 +69,81 @@ chmod +x install.sh
 ./install.sh --st-root /你的/SillyTavern路径
 ```
 
-如果不传 `--st-root`，默认安装到 `~/SillyTavern`（也可通过环境变量 `ST_ROOT` 指定）。
+安装脚本会自动完成两件事（不触碰你的聊天记录与世界书）：
+1. 复制前端扩展到 `<st-root>/public/scripts/extensions/third-party/agy-memory-sync/`（保留已有的状态文件）。
+2. 复制 Python 工具、单元测试与 Skill 到 `~/.gemini/config/skills/st-memory-summarizer/`。
 
-### 2. 在酒馆启用扩展
+### 2. 启用前端扩展
 
-刷新 SillyTavern 页面，进入「扩展」确认 **`AGY 记忆世界书同步（黑曜石档案馆）`** 已启用。页面左侧会出现黑曜石环形悬浮球（可长按拖拽贴边）。
+刷新 SillyTavern 页面，在扩展列表中确认 **`AGY 记忆世界书同步（黑曜石档案馆）`** 已启用。
 
-### 3. 启动 0 Token 后台监控
+### 3. 启动 0 Token 后台监听
 
-直接运行（或使用 `pm2` / `systemd` / `tmux` 常驻）：
+单账号默认启动（自动使用你本机 `agy` 的默认模型）：
 
 ```bash
-# 直接测试运行（默认每新增 5 楼触发、留最后 1 楼不锁死）
 python3 ~/.gemini/config/skills/st-memory-summarizer/scripts/st_memory_watcher.py \
-  --st-root ~/SillyTavern \
+  --st-root /你的/SillyTavern路径 \
+  --every 5 \
+  --keep-tail 1
+```
+
+多账号 VPS + 指定轻量模型 + 公网隐私模式示例：
+
+```bash
+# 先查看你的 agy 支持哪些模型名：
+agy models
+
+# 搭配 pm2 在 VPS 后台长期常驻：
+pm2 start python3 --name st-memory-watcher -- \
+  ~/.gemini/config/skills/st-memory-summarizer/scripts/st_memory_watcher.py \
+  --st-root /你的/SillyTavern路径 \
+  --user-dir 你的酒馆账号名 \
   --every 5 \
   --keep-tail 1 \
-  --model gemini-4-neon-low
-
-# 如已安装 pm2，可后台守护运行
-pm2 start ~/.gemini/config/skills/st-memory-summarizer/scripts/st_memory_watcher.py \
-  --name st-memory-watcher \
-  --interpreter python3 -- \
-  --st-root ~/SillyTavern --every 5 --keep-tail 1 --model gemini-4-neon-low
+  --model 你的轻量模型名 \
+  --no-dashboard-summaries
 pm2 save
 ```
 
-> **防误触发保护**：首次启动时，Watcher 会自动记录所有既有聊天的当前楼层基线，**不会**把旧聊天全部重跑一遍；只有你之后继续聊的新楼层，或在悬浮球抽屉里主动点击「立即总结本局 / 补完」，才会触发总结。
+> **首次启动安全基线**：watcher 启动时先做目录与 `agy` 路径自检，只记录现有聊天的当前楼层基线，**不会把历史旧聊天全部自动重跑一遍**；后续继续聊天满门槛或手动点击「立即总结本局」才会触发。
 
-### 4. 运行自带单元测试（验证环境）
+---
+
+## 常见问题排查
+
+1. **启动报错 `Chats directory not found`**：检查 `--st-root` 是否指向酒馆根目录；如果开启了酒馆账号登录，需补上 `--user-dir <你的账号名>`（对照 `data/` 下实际文件夹名）。
+2. **启动报错 `Antigravity CLI binary not found`**：运行 `which agy` 查出绝对路径，通过 `--agy-bin /实际/路径/agy` 传入。
+3. **触发总结时提示模型不存在**：去掉 `--model` 参数使用默认模型，或先运行 `agy models` 确认你账号可用的准确模型 ID。
+4. **更新扩展后手机浏览器还是旧界面**：SillyTavern 默认对静态 JS/CSS 缓存 1 小时，请在手机浏览器强制刷新或清理该站点缓存后重进。
+
+---
+
+## 仓库结构
+
+```text
+st-agy-archive/
+├── LICENSE                       # MIT License
+├── README.md                     # 本说明文档
+├── DISCORD_POST.md               # 社区发布贴文稿
+├── install.sh                    # 一键安装脚本
+├── extension/                    # SillyTavern 前端扩展（完整无混淆源码）
+│   ├── manifest.json
+│   ├── index.js                  # GENERATION_STARTED 缓存同步与 toastr 监听
+│   ├── ui.js                     # 黑曜石档案馆悬浮球与手机端底部抽屉
+│   ├── style.css                 # 暗黑流沙金主题样式
+│   ├── sync-state.json           # 初始空状态占位
+│   └── dashboard-state.json      # 初始空面板占位
+└── skill/                        # Antigravity Skill 与 Python 本地工具
+    ├── SKILL.md
+    └── scripts/
+        ├── st_memory_tool.py     # 世界书读写、自动备份、简繁校验、ACU/RUBY 互操作
+        ├── st_memory_watcher.py  # 0 Token 后台守护进程与设置控制通道
+        ├── test_st_memory_tool.py
+        └── test_st_memory_watcher.py
+```
+
+## 运行单元测试
 
 ```bash
 python3 -m unittest discover -s skill/scripts -p "test_*.py" -v
@@ -116,5 +153,6 @@ python3 -m unittest discover -s skill/scripts -p "test_*.py" -v
 
 ## 致谢与版权声明
 
-- 本项目全部前后端代码均为原创，采用 **MIT License** 开源。
-- **格式兼容致谢**：感谢《龙血玄黄·数据库》确立的 `TavernDB-ACU-*` 世界书结构规范与《RUBY Analyzer》的 `shujuku` 边界读取接口，本项目在**不含任何其源码与内置预设文本**的前提下，实现了与之互操作的世界书读写兼容；同时感谢 `Tavern-In-AGY` 带来的 Agent 联动思路启发。
+- 本仓库全部前后端源码与内置 4 表默认模板均为原创，以 **MIT License** 开源。
+- 感谢 **《龙血玄黄·数据库》** 社区生态确立的 `TavernDB-ACU-*` 世界书条目规范与 **《RUBY Analyzer》** 提供的 `shujuku` 边界读取接口；本项目仅做格式层面的互操作兼容，**未包含、搬运或二改任何上述项目的源码或内置预设文本**。
+- 感谢 [**Tavern-In-AGY**](https://github.com/FACK-ANTHROPEEC/Tavern-In-AGY) 带来的本地 Agent 与酒馆联动思路启发。

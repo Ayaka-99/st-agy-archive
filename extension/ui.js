@@ -6,7 +6,7 @@
 import { getCurrentChatId, saveSettingsDebounced } from '../../../../script.js';
 import { extension_settings } from '../../../extensions.js';
 
-const DASHBOARD_STATE_URL = '/scripts/extensions/third-party/agy-memory-sync/dashboard-state.json';
+const DASHBOARD_STATE_URL = new URL('./dashboard-state.json', import.meta.url).href;
 const ORB_POS_STORAGE_KEY = 'agy_archive_orb_pos_v1';
 const RING_RADIUS = 20;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -171,6 +171,14 @@ function renderCurrentTab(matched, summary) {
     }
 
     if (!summary || !summary.sheets || Object.keys(summary.sheets).length === 0) {
+        if (dashboardData?.watcher?.summariesRedacted && matched.coveredToFloor >= 0) {
+            return `
+                <div class="agy-empty">
+                    已开启 <strong>VPS 隐私保护模式</strong>（<code>--no-dashboard-summaries</code>）。<br>
+                    <strong>${esc(matched.charFolder)}</strong> 已覆盖至 #${matched.coveredToFloor} 楼；摘要正文不写入静态文件，请在酒馆世界书内查看完整条目。
+                </div>
+            `;
+        }
         return `
             <div class="agy-empty">
                 尚未为 <strong>${esc(matched.charFolder)}</strong> 建立剧情档案（当前共 ${matched.totalFloors} 楼）。<br>

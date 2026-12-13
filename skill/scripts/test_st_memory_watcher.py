@@ -240,6 +240,25 @@ class TestStMemoryWatcher(unittest.TestCase):
         )
         self.assertFalse(ran2)
 
+    def test_user_dir_forwarding_and_privacy_redaction(self) -> None:
+        prompt = smw.build_headless_prompt("/tmp/alice.jsonl", 9, self.tmp, user_dir="alice")
+        self.assertIn('--user-dir "alice"', prompt)
+        self.assertEqual(prompt.count('--user-dir "alice"'), 3)
+
+        self._write_chat("隐私角色", "隐私角色 - 01.jsonl", num_floors=6, mtime_offset=-120)
+        state: dict = {"version": 2, "chats": {}, "history": [], "last_command_id": 0}
+        snap = smw.publish_dashboard_state(
+            paths=self.paths,
+            state=state,
+            effective_cfg={"paused": False, "every": 5, "keep_tail": 1},
+            model=None,
+            poll_seconds=15.0,
+            settle_seconds=30.0,
+            include_summaries=False,
+        )
+        self.assertTrue(snap["watcher"]["summariesRedacted"])
+        self.assertEqual(snap["summaries"], {})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

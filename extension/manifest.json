@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "Ayaka-99 (MIT License)",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "本地 0 外部请求的黑曜石档案馆悬浮球与底部抽屉：自动同步本地 Antigravity CLI 增量写入的世界书缓存、RUBY 边界与后台总结状态。",
     "auto_update": false
 }
