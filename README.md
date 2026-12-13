@@ -165,8 +165,9 @@ python3 -m unittest discover -s skill/scripts -p "test_*.py" -v
 
 ---
 
-## 致谢与版权声明
+## 致谢与版权边界声明
 
-- 本仓库全部前后端源码与内置 4 表默认模板均为原创，以 **MIT License** 开源。
-- 感谢 **《龙血玄黄·数据库》** 社区生态确立的 `TavernDB-ACU-*` 世界书条目规范与 **《RUBY Analyzer》** 提供的 `shujuku` 边界读取接口；本项目仅做格式层面的互操作兼容，**未包含、搬运或二改任何上述项目的源码或内置预设文本**。
+- 本项目定位为 **外部后台增量总结工具 + 可视化前端**，全部前后端源码与内置 4 表默认模板均为独立编写，以 **MIT License** 开源；**并非任何数据库本体或魔改版**，未包含、搬运或二改任何第三方扩展的源码与内置预设文本。
+- 使用本工具遇到任何问题请在 [本仓库 Issues](https://github.com/Ayaka-99/st-agy-archive/issues) 反馈，请勿前往其他插件原帖提问。
+- 感谢 [**《龙血玄黄·数据库》**](https://github.com/AlbusKen/shujuku) 生态确立的 `TavernDB-ACU-*` 世界书条目规范与允许「外部增量插件、可视化前端自由发挥」的开放边界，以及 **@xm212** 的 **《RUBY Analyzer》**（原项目协议 `CC BY-NC-SA 4.0`）提供的边界读取接口；本项目仅做格式层面的互操作兼容。
 - 感谢 [**Tavern-In-AGY**](https://github.com/FACK-ANTHROPEEC/Tavern-In-AGY) 带来的本地 Agent 与酒馆联动思路启发。
