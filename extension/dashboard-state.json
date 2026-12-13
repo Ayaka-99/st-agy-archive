@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "updatedAt": null,
+  "watcher": {
+    "paused": false,
+    "every": 5,
+    "keepTail": 1,
+    "pollSeconds": 15,
+    "settleSeconds": 30,
+    "model": null,
+    "activeJob": null
+  },
+  "chats": [],
+  "summaries": {},
+  "history": []
+}
