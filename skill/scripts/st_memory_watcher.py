@@ -23,9 +23,11 @@ import logging
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -429,6 +431,66 @@ def build_headless_prompt(
     )
 
 
+def _is_dead_loopback_proxy(raw_url: str) -> bool:
+    """Return True if raw_url points to a localhost/127.0.0.1 TCP port that is not listening."""
+    try:
+        u = raw_url.strip()
+        if not u:
+            return False
+        if "://" not in u:
+            u = f"http://{u}"
+        parsed = urllib.parse.urlparse(u)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+        if host not in ("127.0.0.1", "localhost", "::1") or not port:
+            return False
+        with socket.create_connection((host, port), timeout=0.25):
+            return False
+    except OSError:
+        return True
+    except Exception:
+        return False
+
+
+def build_clean_agy_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """
+    Build a sanitized child env for headless `agy -p`.
+    Strips ephemeral ANTIGRAVITY_* / RPC_PROXY_* / SERVER_AUTHORIZATION_* vars and
+    dead loopback proxy URLs (commonly inherited when pm2/watcher was started from
+    inside an agent tool shell), while preserving live local proxies (e.g. Clash).
+    """
+    src = dict(os.environ if base_env is None else base_env)
+    out: dict[str, str] = {}
+    proxy_keys = {
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "CLOUD_CODE_URL",
+        "BILLION_CONTEXT_PROXY",
+    }
+    strip_prefixes = ("ANTIGRAVITY_", "RPC_PROXY_", "SERVER_AUTHORIZATION_")
+
+    for k, v in src.items():
+        if k.startswith(strip_prefixes):
+            continue
+        if k in proxy_keys and _is_dead_loopback_proxy(v):
+            continue
+        out[k] = v
+
+    if hasattr(os, "getuid"):
+        uid = os.getuid()
+        runtime_dir = f"/run/user/{uid}"
+        if "XDG_RUNTIME_DIR" not in out and os.path.isdir(runtime_dir):
+            out["XDG_RUNTIME_DIR"] = runtime_dir
+        bus_sock = f"{runtime_dir}/bus"
+        if "DBUS_SESSION_BUS_ADDRESS" not in out and os.path.exists(bus_sock):
+            out["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_sock}"
+    return out
+
+
 def trigger_agy_summary(
     *,
     agy_bin: Path,
@@ -460,6 +522,7 @@ def trigger_agy_summary(
         proc = subprocess.run(
             cmd,
             cwd=str(st_root),
+            env=build_clean_agy_env(),
             capture_output=True,
             text=True,
             timeout=timeout_sec + 30,

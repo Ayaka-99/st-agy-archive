@@ -259,6 +259,42 @@ class TestStMemoryWatcher(unittest.TestCase):
         self.assertTrue(snap["watcher"]["summariesRedacted"])
         self.assertEqual(snap["summaries"], {})
 
+    def test_clean_agy_env_strips_stale_agent_vars_and_dead_proxy_but_keeps_live(self) -> None:
+        import socket
+
+        # Bind a live local listener to simulate Clash/V2Ray proxy
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        live_port = srv.getsockname()[1]
+
+        # Grab an unused port for dead sandbox proxy
+        dead_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        dead_sock.bind(("127.0.0.1", 0))
+        dead_port = dead_sock.getsockname()[1]
+        dead_sock.close()
+
+        try:
+            dirty = {
+                "HOME": "/tmp",
+                "PATH": "/usr/bin:/bin",
+                "ANTIGRAVITY_AGENT": "1",
+                "ANTIGRAVITY_LS_ADDRESS": "localhost:37607",
+                "RPC_PROXY_DEST_OVERRIDE": f"127.0.0.1:{dead_port}",
+                "SERVER_AUTHORIZATION_ENABLED_ASK_TO_USE": "false",
+                "HTTP_PROXY": f"http://127.0.0.1:{dead_port}",
+                "HTTPS_PROXY": f"http://127.0.0.1:{live_port}",
+            }
+            cleaned = smw.build_clean_agy_env(dirty)
+            self.assertNotIn("ANTIGRAVITY_AGENT", cleaned)
+            self.assertNotIn("ANTIGRAVITY_LS_ADDRESS", cleaned)
+            self.assertNotIn("RPC_PROXY_DEST_OVERRIDE", cleaned)
+            self.assertNotIn("SERVER_AUTHORIZATION_ENABLED_ASK_TO_USE", cleaned)
+            self.assertNotIn("HTTP_PROXY", cleaned)
+            self.assertEqual(cleaned.get("HTTPS_PROXY"), f"http://127.0.0.1:{live_port}")
+        finally:
+            srv.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
