@@ -230,9 +230,9 @@ def _extract_compact_summary_snapshot(paths: dict[str, Path], chat_path: Path, s
     for name, rows in sheets.items():
         if not isinstance(rows, list):
             continue
-        if name in ("纪要表", "纪要"):
+        if name in ("剧情编年史", "纪要表", "纪要"):
             compact_sheets[name] = rows[-MAX_CHRONICLE_ROWS_SNAPSHOT:]
-        elif name == "重要角色表":
+        elif name in ("人物档案", "重要角色表"):
             compact_sheets[name] = rows[:MAX_CHAR_ROWS_SNAPSHOT]
         else:
             compact_sheets[name] = rows[:20]

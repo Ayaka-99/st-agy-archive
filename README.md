@@ -34,6 +34,8 @@
 
 - **前端零外部请求**：`extension/` 内所有代码**不向任何第三方外部域名发请求**，仅通过相对路径（兼容 Nginx/Caddy 子路径反代）读取同源的 `sync-state.json`、`dashboard-state.json`，并调用酒馆原生设置保存接口写入开关配置。
 - **零遥测 / 零数据收集**：无埋点、无统计上报、无自建后端。
+- **⚠️ CLI 自动执行权限披露**：`st_memory_watcher.py` 无人值守调用 `agy -p` 时会传入 `--dangerously-skip-permissions` 以完成非交互式文件写入。由于输入包含 RP 聊天记录，理论上存在 Prompt Injection 风险，**请仅用于你信任的角色卡与聊天**（必要时在独立低权限用户或容器内运行）。
+- **⚠️ 与既有龙血数据库共存说明**：本工具只读方式读取 `settings.json` 内的 `shujuku_v120` 模板配置，并原地替换该聊天世界书的 `TavernDB-ACU-*` 条目（写入前自动备份至 `worlds/.agy-backups/`）。**请勿在同一聊天中同时开启龙血数据库自动总结与本监听脚本**，以免互相覆盖。
 - **⚠️ 公网裸奔 VPS 隐私提醒**：
   SillyTavern 默认将 `public/` 目录作为静态资源提供。如果你的 VPS 酒馆直接暴露在公网、且**仅靠酒馆自带登录页保护（未套 Tailscale / VPN / Nginx Basic Auth / Cloudflare Access）**，强烈建议：
   1. 为你的 VPS 酒馆加上 VPN / Tailscale / Nginx Basic Auth / Cloudflare Access；**或者**
@@ -167,7 +169,7 @@ python3 -m unittest discover -s skill/scripts -p "test_*.py" -v
 
 ## 致谢与版权边界声明
 
-- 本项目定位为 **外部后台增量总结工具 + 可视化前端**，全部前后端源码与内置 4 表默认模板均为独立编写，以 **MIT License** 开源；**并非任何数据库本体或魔改版**，未包含、搬运或二改任何第三方扩展的源码与内置预设文本。
+- 本项目全部前后端源码与内置 4 表默认模板均为独立编写，以 **MIT License** 开源；世界书表格规范与互操作架构**借鉴并兼容《龙血玄黄·数据库》生态**，定位为其**外部增量插件 + 可视化前端**，**并非任何数据库本体或魔改版**，与龙血数据库及 RUBY 原作者无从属关系，未包含、搬运或二改任何第三方扩展的源码与内置预设文本。
 - 使用本工具遇到任何问题请在 [本仓库 Issues](https://github.com/Ayaka-99/st-agy-archive/issues) 反馈，请勿前往其他插件原帖提问。
 - 感谢 [**《龙血玄黄·数据库》**](https://github.com/AlbusKen/shujuku) 生态确立的 `TavernDB-ACU-*` 世界书条目规范与允许「外部增量插件、可视化前端自由发挥」的开放边界，以及 **@xm212** 的 **《RUBY Analyzer》**（原项目协议 `CC BY-NC-SA 4.0`）提供的边界读取接口；本项目仅做格式层面的互操作兼容。
 - 感谢 [**Tavern-In-AGY**](https://github.com/FACK-ANTHROPEEC/Tavern-In-AGY) 带来的本地 Agent 与酒馆联动思路启发。

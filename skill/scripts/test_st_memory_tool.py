@@ -259,6 +259,25 @@ class TestStMemoryTool(unittest.TestCase):
         comments = [e["comment"] for e in merged["entries"].values()]
         self.assertIn("RUBY-剧情分析-01", comments)
         self.assertIn("TavernDB-ACU-ReadableDataTable", comments)
+        wrapper = next(e for e in merged["entries"].values() if e["comment"] == "TavernDB-ACU-WrapperStart")
+        self.assertIn("<剧情档案快照>", wrapper["content"])
+        self.assertNotIn("你在进行剧情分析时必须以此最新的数据为准", wrapper["content"])
+
+    def test_next_chronicle_code_for_default_and_shujuku_schemas(self) -> None:
+        import st_memory_tool as smt
+
+        default_preset = {"sheets_schema": [{"name": "剧情编年史"}]}
+        self.assertEqual(smt.next_chronicle_code({}, preset=default_preset), "E001")
+        self.assertEqual(
+            smt.next_chronicle_code({"剧情编年史": [{"事件编号": "E001"}, {"事件编号": "E004"}]}, preset=default_preset),
+            "E005",
+        )
+        shujuku_preset = {"sheets_schema": [{"name": "纪要表"}]}
+        self.assertEqual(smt.next_chronicle_code({}, preset=shujuku_preset), "AM0001")
+        self.assertEqual(
+            smt.next_chronicle_code({"纪要表": [{"编码索引": "AM0002"}]}, preset=shujuku_preset),
+            "AM0003",
+        )
 
     def test_script_compliance_rejects_traditional_in_simplified_chat(self) -> None:
         """Simplified Chinese chat MUST reject Traditional Chinese characters in payload."""

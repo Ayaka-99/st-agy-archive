@@ -593,7 +593,7 @@ def load_shujuku_preset(
       1. Explicit --preset (file path or named preset in shujuku_v120_templatePresets_v1)
       2. Chat-level floor-0 TavernDB_ACU_InternalSheetGuide override
       3. Saved user shujuku profile template in settings.json
-      4. Built-in shujuku default template from shujuku/src/shared/table-defaults/index.js
+      4. Built-in independently written 4-sheet fallback template (build_original_default_template)
     """
     ns = _load_shujuku_storage_dict(paths["settings_file"])
     global_meta = _parse_maybe_double_json(ns.get(f"{SHUJUKU_PREFIX}_globalMeta_v1")) or {}
@@ -1029,7 +1029,7 @@ def resolve_chat_path(chats_dir: Path, query: str | None) -> Path:
 
 
 def _map_shujuku_placement(placement: dict[str, Any], default_pos: int = 4, default_depth: int = 4, default_order: int = 10000) -> tuple[int, int, int, int]:
-    """Return (position, depth, order, role) matching SillyTavern & shujuku injection-engine-config.ts."""
+    """Map placement config fields to SillyTavern World Info (position, depth, order, role)."""
     raw_pos = str(placement.get("position", "")).strip().lower()
     if raw_pos in ("before_char", "before_character", "before_character_definition", "0"):
         pos = 0
@@ -1389,7 +1389,7 @@ def render_shujuku_worldbook(
                     prevent_recursion=prevent_rec,
                 )
 
-    # 3. Emit ReadableDataTable + WrapperStart/WrapperEnd (exact shujuku 1.4.x format)
+    # 3. Emit ReadableDataTable + WrapperStart/WrapperEnd (ACU-compatible worldbook layout)
     if standard_sections:
         g_cfg = preset.get("global_injection_config") or {}
         w_pos, w_depth, w_order, w_role = _map_shujuku_placement(g_cfg.get("wrapperPlacement") or {}, 0, 4, 99980)
@@ -1400,9 +1400,8 @@ def render_shujuku_worldbook(
         add_entry(
             comment="TavernDB-ACU-WrapperStart",
             content=(
-                "<最新数据与记录>\n"
-                "以下是在这个时间点，当前场景下剧情相关的最新数据与记录，"
-                "你在进行剧情分析时必须以此最新的数据为准，以下数据与记录的优先级高于其他任何背景设定：\n\n"
+                "<剧情档案快照>\n"
+                "以下是基于本局聊天增量整理的最新结构化剧情档案；续写或分析剧情时请优先以此状态为准：\n\n"
             ),
             constant=True,
             selective=False,
@@ -1427,7 +1426,7 @@ def render_shujuku_worldbook(
         )
         add_entry(
             comment="TavernDB-ACU-WrapperEnd",
-            content="</最新数据与记录>",
+            content="</剧情档案快照>",
             constant=True,
             selective=False,
             keys=["TavernDB-ACU-WrapperEnd-Key"],
@@ -1552,7 +1551,24 @@ def validate_and_merge_sheets(
     return covered_to_floor, merged
 
 
-def next_chronicle_code(existing_sheets: dict[str, list[dict[str, Any]]]) -> str:
+def next_chronicle_code(
+    existing_sheets: dict[str, list[dict[str, Any]]],
+    preset: dict[str, Any] | None = None,
+) -> str:
+    schema_names = [s.get("name", "") for s in (preset or {}).get("sheets_schema", [])]
+    use_default_e = (
+        "剧情编年史" in existing_sheets
+        or ("剧情编年史" in schema_names and "纪要表" not in schema_names and "纪要" not in schema_names)
+    )
+    if use_default_e:
+        max_num = 0
+        for r in existing_sheets.get("剧情编年史", []):
+            code = str(r.get("事件编号") or r.get("编码索引") or "").strip()
+            m = re.match(r"^E(\d+)$", code)
+            if m:
+                max_num = max(max_num, int(m.group(1)))
+        return f"E{max_num + 1:03d}"
+
     max_num = 0
     for name in ("纪要表", "纪要"):
         for r in existing_sheets.get(name, []):
@@ -1840,7 +1856,7 @@ def cmd_inspect_chat(args: argparse.Namespace) -> int:
         "requested_range": [start_floor, end_floor] if start_floor <= end_floor else None,
         "returned_range": [floors_out[0]["floor"], floors_out[-1]["floor"]] if floors_out else None,
         "truncated_by_max_chars": truncated,
-        "next_episode_code": next_chronicle_code(existing_sheets),
+        "next_episode_code": next_chronicle_code(existing_sheets, preset=preset),
         "script": script_info,
         "shujuku_preset": {
             "template_source": preset["template_source"],
